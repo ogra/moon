@@ -32,17 +32,12 @@ use crate::workspace::{
     canonical_workspace_module_dirs, read_workspace_file, workspace_manifest_path,
 };
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub enum WorkspaceEnv {
+    #[default]
     Auto,
     Off,
     Pinned(PathBuf),
-}
-
-impl Default for WorkspaceEnv {
-    fn default() -> Self {
-        Self::Auto
-    }
 }
 
 #[derive(Debug, Error)]

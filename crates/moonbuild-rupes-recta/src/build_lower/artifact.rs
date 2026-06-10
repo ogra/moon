@@ -337,11 +337,9 @@ impl LegacyLayout {
         }
 
         // Stdlib packages use prebuilt .mi only when stdlib is injected.
-        if self.stdlib_dir.is_some() && pkg_list.get_package(target.package).is_stdlib {
-            let core_root = self
-                .stdlib_dir
-                .as_ref()
-                .expect("Standard library should be present");
+        if let Some(core_root) = self.stdlib_dir.as_ref()
+            && pkg_list.get_package(target.package).is_stdlib
+        {
             return MiPathResult::Std(stdlib_mi_path(
                 core_root,
                 backend,
