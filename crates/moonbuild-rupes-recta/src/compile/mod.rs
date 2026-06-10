@@ -61,6 +61,9 @@ pub struct CompileConfig {
     pub debug_export_build_plan: bool,
     /// Whether to pass `-wasi` for wasi-oriented wasm builds.
     pub wasi_link: bool,
+    /// Translate the linked wasm artifact into a native executable via
+    /// wasm2c + cc (`wasm2native` unstable feature).
+    pub wasm2native: bool,
     /// Enable code coverage instrumentation.
     pub enable_coverage: bool,
     /// Output WAT instead of WASM binary format.
@@ -163,6 +166,7 @@ pub fn compile(
         warning_condition: cx.warning_condition,
         info_no_alias: cx.info_no_alias,
         wasi_link: cx.wasi_link,
+        wasm2native: cx.wasm2native,
 
         stdlib_path: cx.stdlib_path.clone(),
         lowering_environment: cx.lowering_environment.clone(),

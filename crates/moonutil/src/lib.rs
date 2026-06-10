@@ -45,6 +45,7 @@ pub mod shlex;
 pub mod supported_targets;
 pub mod user_warning;
 pub mod version;
+pub mod wasm2native;
 pub mod workspace;
 
 pub use binaries::BINARIES;

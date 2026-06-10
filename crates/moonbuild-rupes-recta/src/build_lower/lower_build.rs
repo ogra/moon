@@ -72,6 +72,98 @@ fn should_run_new_native_dsymutil(
         && cc.targets_apple_darwin()
 }
 
+/// External tools needed by the `wasm2native` build, resolved from the
+/// environment. See [`moonutil::wasm2native`] for the override variables.
+struct Wasm2cToolchain {
+    wasm2c: PathBuf,
+    /// Directory containing the wasm2c runtime sources (`wasm-rt-impl.c` …).
+    runtime_dir: PathBuf,
+    /// Directory containing `wasm-rt.h`.
+    include_dir: PathBuf,
+    cc: PathBuf,
+}
+
+fn resolve_wasm2c_toolchain() -> anyhow::Result<Wasm2cToolchain> {
+    use moonutil::wasm2native as w2n;
+
+    let wasm2c = if let Some(path) = std::env::var_os(w2n::WASM2C_OVERRIDE_ENV) {
+        PathBuf::from(path)
+    } else {
+        which::which("wasm2c").map_err(|_| {
+            anyhow::anyhow!(
+                "`wasm2c` was not found in PATH. Install WABT \
+                 (e.g. `brew install wabt`, or from \
+                 https://github.com/WebAssembly/wabt), or set `{}` to the \
+                 wasm2c executable path.",
+                w2n::WASM2C_OVERRIDE_ENV
+            )
+        })?
+    };
+
+    // WABT installs wasm2c into `<prefix>/bin`, the runtime sources into
+    // `<prefix>/share/wabt/wasm2c` and the runtime headers into
+    // `<prefix>/include`. Resolve symlinks first (Homebrew links the binary
+    // from a different prefix than the actual install location).
+    let wabt_prefix = dunce::canonicalize(&wasm2c)
+        .ok()
+        .and_then(|p| Some(p.parent()?.parent()?.to_owned()));
+
+    let runtime_dir = if let Some(path) = std::env::var_os(w2n::WASM2C_RUNTIME_DIR_ENV) {
+        PathBuf::from(path)
+    } else if let Some(prefix) = &wabt_prefix {
+        prefix.join("share").join("wabt").join("wasm2c")
+    } else {
+        anyhow::bail!(
+            "could not derive the WABT install prefix from the wasm2c path; \
+             set `{}` to the directory containing `wasm-rt-impl.c`",
+            w2n::WASM2C_RUNTIME_DIR_ENV
+        );
+    };
+    if !runtime_dir.join("wasm-rt-impl.c").exists() {
+        anyhow::bail!(
+            "wasm2c runtime sources not found at `{}` (expected `wasm-rt-impl.c` there); \
+             set `{}` to the correct directory",
+            runtime_dir.display(),
+            w2n::WASM2C_RUNTIME_DIR_ENV
+        );
+    }
+
+    let include_dir = wabt_prefix
+        .as_ref()
+        .map(|prefix| prefix.join("include"))
+        .into_iter()
+        .chain([runtime_dir.clone()])
+        .find(|dir| dir.join("wasm-rt.h").exists())
+        .ok_or_else(|| {
+            anyhow::anyhow!(
+                "`wasm-rt.h` not found next to the wasm2c runtime sources; \
+                 check your WABT installation"
+            )
+        })?;
+
+    let cc = if let Some(path) = std::env::var_os(w2n::WASM2C_CC_ENV) {
+        PathBuf::from(path)
+    } else {
+        ["cc", "gcc", "clang"]
+            .iter()
+            .find_map(|name| which::which(name).ok())
+            .ok_or_else(|| {
+                anyhow::anyhow!(
+                    "no C compiler found in PATH (tried cc, gcc, clang); \
+                     set `{}` to a C compiler",
+                    w2n::WASM2C_CC_ENV
+                )
+            })?
+    };
+
+    Ok(Wasm2cToolchain {
+        wasm2c,
+        runtime_dir,
+        include_dir,
+        cc,
+    })
+}
+
 impl<'a> LoweringContext<'a> {
     fn compiler_source_files(&self, info: &BuildTargetInfo) -> Vec<PathBuf> {
         let mut files = info.files().map(|x| x.to_owned()).collect::<Vec<_>>();
@@ -1218,6 +1310,108 @@ impl<'a> LoweringContext<'a> {
             extra_inputs: simdutf_objects,
             commandline,
         }
+    }
+
+    /// Lower a `MakeExecutable` action on the wasm backend into a native
+    /// executable build via `wasm2c` (`wasm2native` unstable feature):
+    ///
+    /// 1. `wasm2c` translates the linked wasm artifact into C;
+    /// 2. `moon tool write-wasm2c-harness` generates a host `main()` with
+    ///    minimal WASI shims, matching the header wasm2c emitted;
+    /// 3. the system C compiler links both with the wasm2c runtime sources.
+    ///
+    /// This exists for hosts where `moonc` has no C backend (e.g. platforms
+    /// only served by the wasm build of the compiler).
+    pub(super) fn lower_wasm2native_exe(
+        &mut self,
+        target: BuildTarget,
+    ) -> anyhow::Result<BuildCommand> {
+        use moonutil::wasm2native as w2n;
+
+        if self.opt.os() == OperatingSystem::Windows {
+            anyhow::bail!("the wasm2native build is not supported on Windows");
+        }
+
+        let toolchain = resolve_wasm2c_toolchain()?;
+
+        let package = self.get_package(target);
+        let wasm_in = self.layout.linked_core_of_build_target(
+            self.packages,
+            &target,
+            self.opt.linked_core_artifact(),
+        );
+        let exe_out = self.layout.executable_of_build_target(
+            self.packages,
+            &target,
+            self.opt.executable_artifact(true),
+        );
+        let pkg_dir = self
+            .layout
+            .package_dir(&package.fqn, self.opt.target_backend.into());
+        let module_c = pkg_dir.join(w2n::MODULE_C_FILENAME);
+        let module_h = pkg_dir.join(w2n::MODULE_H_FILENAME);
+        let harness_c = pkg_dir.join(w2n::HARNESS_C_FILENAME);
+
+        let wasm2c_cmd = vec![
+            toolchain.wasm2c.display().to_string(),
+            wasm_in.display().to_string(),
+            "-n".to_string(),
+            w2n::MODULE_NAME.to_string(),
+            "-o".to_string(),
+            module_c.display().to_string(),
+        ];
+
+        let moonbuild = moonutil::BINARIES
+            .moonbuild
+            .to_str()
+            .expect("moonbuild path is valid UTF-8");
+        let harness_cmd = vec![
+            moonbuild.to_string(),
+            "tool".to_string(),
+            "write-wasm2c-harness".to_string(),
+            "--header".to_string(),
+            module_h.display().to_string(),
+            "--output".to_string(),
+            harness_c.display().to_string(),
+        ];
+
+        let mut cc_cmd = vec![toolchain.cc.display().to_string()];
+        cc_cmd.push(match self.opt.opt_level {
+            OptLevel::Release => "-O2".to_string(),
+            OptLevel::Debug => "-O0".to_string(),
+        });
+        if self.opt.debug_symbols {
+            cc_cmd.push("-g".to_string());
+        }
+        for include in [&toolchain.include_dir, &toolchain.runtime_dir, &pkg_dir] {
+            cc_cmd.push("-I".to_string());
+            cc_cmd.push(include.display().to_string());
+        }
+        cc_cmd.push(module_c.display().to_string());
+        cc_cmd.push(harness_c.display().to_string());
+        let mut runtime_sources = Vec::new();
+        for source in w2n::RUNTIME_SOURCES {
+            let path = toolchain.runtime_dir.join(source);
+            cc_cmd.push(path.display().to_string());
+            runtime_sources.push(path);
+        }
+        cc_cmd.push("-o".to_string());
+        cc_cmd.push(exe_out.display().to_string());
+        cc_cmd.push("-lm".to_string());
+
+        let commandline = [wasm2c_cmd, harness_cmd, cc_cmd]
+            .iter()
+            .map(|cmd| moonutil::shlex::join_unix(cmd.iter().map(|x| x.as_str())))
+            .collect::<Vec<_>>()
+            .join(" && ");
+
+        let mut extra_inputs = runtime_sources;
+        extra_inputs.push(toolchain.wasm2c);
+
+        Ok(BuildCommand {
+            extra_inputs,
+            commandline: Commandline::Verbatim(commandline),
+        })
     }
 
     /// Build the command for `tcc -run` to execute when running, as well as

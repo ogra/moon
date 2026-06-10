@@ -138,7 +138,8 @@ features! {
     (unstable, rr_n2_explain, "Ask n2 to explain rerun reasons (only with Rupes Recta)"),
     (unstable, rr_moon_mod, "Use moon.mod files to migrate project manifests during formatting (only with Rupes Recta)"),
     (unstable, rr_moon_pkg, "Use moon.pkg files to init and migrate project (only with Rupes Recta)"),
-    (stable, wasi_link, "Pass `-wasi` for wasi-oriented run/test/main wasm builds")
+    (stable, wasi_link, "Pass `-wasi` for wasi-oriented run/test/main wasm builds"),
+    (unstable, wasm2native, "Produce a native executable from the wasm target via wasm2c + cc, for hosts without the native moonc backend (requires WABT)")
 }
 
 impl FromStr for FeatureGate {

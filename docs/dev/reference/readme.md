@@ -21,6 +21,7 @@ This is a reference documentation of the current MoonBuild behavior.
 * [Conditional compilation](./cond-comp.md)
 * [Virtual packages](./virtual-pkg.md)
 * [`tcc -run` mode](./tcc-run.md)
+* [`wasm2native`: native executables via wasm2c (unstable)](./wasm2native.md)
 * [`moon bundle`](./bundle.md)
 * [`moon install` binary installer behavior](./moon-install-binary.md)
 * [`moon runwasm` behavior](./runwasm.md)

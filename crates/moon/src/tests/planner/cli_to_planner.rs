@@ -48,6 +48,7 @@ fn command_string_run_parses_as_expected() {
                     rr_moon_mod: true,
                     rr_moon_pkg: true,
                     wasi_link: true,
+                    wasm2native: false,
                 },
             },
             RunSubcommand {
@@ -139,6 +140,7 @@ fn native_target_dry_run_test_command_parses_as_expected() {
                     rr_moon_mod: true,
                     rr_moon_pkg: true,
                     wasi_link: true,
+                    wasm2native: false,
                 },
             },
             TestSubcommand {

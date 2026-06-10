@@ -306,6 +306,9 @@ _moon() {
             moon__help__tool,write-tcc-rsp-file)
                 cmd="moon__help__tool__write__tcc__rsp__file"
                 ;;
+            moon__help__tool,write-wasm2c-harness)
+                cmd="moon__help__tool__write__wasm2c__harness"
+                ;;
             moon__help__work,init)
                 cmd="moon__help__work__init"
                 ;;
@@ -357,6 +360,9 @@ _moon() {
             moon__tool,write-tcc-rsp-file)
                 cmd="moon__tool__write__tcc__rsp__file"
                 ;;
+            moon__tool,write-wasm2c-harness)
+                cmd="moon__tool__write__wasm2c__harness"
+                ;;
             moon__tool__help,build-binary-dep)
                 cmd="moon__tool__help__build__binary__dep"
                 ;;
@@ -377,6 +383,9 @@ _moon() {
                 ;;
             moon__tool__help,write-tcc-rsp-file)
                 cmd="moon__tool__help__write__tcc__rsp__file"
+                ;;
+            moon__tool__help,write-wasm2c-harness)
+                cmd="moon__tool__help__write__wasm2c__harness"
                 ;;
             moon__work,help)
                 cmd="moon__work__help"
@@ -1727,7 +1736,7 @@ _moon() {
             return 0
             ;;
         moon__help__tool)
-            opts="format-and-diff format-workspace embed write-tcc-rsp-file build-binary-dep demangle"
+            opts="format-and-diff format-workspace embed write-tcc-rsp-file write-wasm2c-harness build-binary-dep demangle"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -1811,6 +1820,20 @@ _moon() {
             return 0
             ;;
         moon__help__tool__write__tcc__rsp__file)
+            opts=""
+            if [[ ${cur} == -* || ${COMP_CWORD} -eq 4 ]] ; then
+                COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+                return 0
+            fi
+            case "${prev}" in
+                *)
+                    COMPREPLY=()
+                    ;;
+            esac
+            COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+            return 0
+            ;;
+        moon__help__tool__write__wasm2c__harness)
             opts=""
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 4 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
@@ -2529,7 +2552,7 @@ _moon() {
             return 0
             ;;
         moon__tool)
-            opts="-q -v -h --manifest-path --target-dir --quiet --verbose --trace --dry-run --build-graph --help format-and-diff format-workspace embed write-tcc-rsp-file build-binary-dep demangle help"
+            opts="-q -v -h --manifest-path --target-dir --quiet --verbose --trace --dry-run --build-graph --help format-and-diff format-workspace embed write-tcc-rsp-file write-wasm2c-harness build-binary-dep demangle help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -2701,7 +2724,7 @@ _moon() {
             return 0
             ;;
         moon__tool__help)
-            opts="format-and-diff format-workspace embed write-tcc-rsp-file build-binary-dep demangle help"
+            opts="format-and-diff format-workspace embed write-tcc-rsp-file write-wasm2c-harness build-binary-dep demangle help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -2812,6 +2835,20 @@ _moon() {
             COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
             return 0
             ;;
+        moon__tool__help__write__wasm2c__harness)
+            opts=""
+            if [[ ${cur} == -* || ${COMP_CWORD} -eq 4 ]] ; then
+                COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+                return 0
+            fi
+            case "${prev}" in
+                *)
+                    COMPREPLY=()
+                    ;;
+            esac
+            COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+            return 0
+            ;;
         moon__tool__write__tcc__rsp__file)
             opts="-q -v -h --manifest-path --target-dir --quiet --verbose --trace --dry-run --build-graph --help <OUTPUT> [args]..."
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
@@ -2819,6 +2856,36 @@ _moon() {
                 return 0
             fi
             case "${prev}" in
+                --manifest-path)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --target-dir)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                *)
+                    COMPREPLY=()
+                    ;;
+            esac
+            COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+            return 0
+            ;;
+        moon__tool__write__wasm2c__harness)
+            opts="-q -v -h --header --output --manifest-path --target-dir --quiet --verbose --trace --dry-run --build-graph --help"
+            if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
+                COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+                return 0
+            fi
+            case "${prev}" in
+                --header)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
+                --output)
+                    COMPREPLY=($(compgen -f "${cur}"))
+                    return 0
+                    ;;
                 --manifest-path)
                     COMPREPLY=($(compgen -f "${cur}"))
                     return 0

@@ -108,6 +108,9 @@ pub struct BuildOptions {
     pub warning_condition: WarningCondition,
     pub info_no_alias: bool,
     pub wasi_link: bool,
+    /// Translate the linked wasm artifact into a native executable using
+    /// `wasm2c` + the system C compiler (`wasm2native` unstable feature).
+    pub wasm2native: bool,
 
     // Environments
     /// Only `Some` if we import standard library.
@@ -135,8 +138,18 @@ impl BuildOptions {
         use_tcc_run
     }
 
+    /// Whether the `wasm2native` feature applies to this build: only for
+    /// `moon build` on the wasm backend. Tests and `moon run` keep executing
+    /// the wasm artifact through `moonrun`.
+    pub fn wasm2native_active(&self) -> bool {
+        self.wasm2native && self.target_backend == RunBackend::Wasm && self.action == RunMode::Build
+    }
+
     pub fn executable_artifact(&self, legacy_behavior: bool) -> ExecutableArtifact {
         match self.target_backend {
+            RunBackend::Wasm if self.wasm2native_active() => {
+                ExecutableArtifact::WasmToNativeExecutable { os: self.os() }
+            }
             RunBackend::Wasm => ExecutableArtifact::Wasm {
                 use_wat: self.output_wat,
             },
@@ -198,6 +211,8 @@ pub enum LoweringError {
     },
     #[error("Failed to resolve native C toolchain for runtime")]
     RuntimeNativeToolchain(#[source] anyhow::Error),
+    #[error("Failed to set up the wasm2c-based native executable build (`wasm2native`)")]
+    Wasm2NativeSetup(#[source] anyhow::Error),
 }
 
 /// Structured command argv keyed by each generated output path.

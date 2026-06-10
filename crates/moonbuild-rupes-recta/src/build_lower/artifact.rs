@@ -63,6 +63,11 @@ pub enum ExecutableArtifact {
         os: OperatingSystem,
         legacy_behavior: bool,
     },
+    /// A native executable translated from the linked wasm artifact via
+    /// `wasm2c` + the system C compiler (`wasm2native` unstable feature).
+    WasmToNativeExecutable {
+        os: OperatingSystem,
+    },
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -105,6 +110,8 @@ impl ExecutableArtifact {
             Self::Js => TargetBackend::Js,
             Self::NativeExecutable { .. } | Self::TccRunResponseFile => TargetBackend::Native,
             Self::LlvmExecutable { .. } => TargetBackend::LLVM,
+            // Lives alongside the linked wasm artifact it was translated from
+            Self::WasmToNativeExecutable { .. } => TargetBackend::Wasm,
         }
     }
 
@@ -122,6 +129,7 @@ impl ExecutableArtifact {
                 legacy_behavior,
             } => executable_ext(os, legacy_behavior),
             Self::TccRunResponseFile => ".rspfile",
+            Self::WasmToNativeExecutable { os } => executable_ext(os, false),
         }
     }
 }

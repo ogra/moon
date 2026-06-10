@@ -21,6 +21,7 @@ pub(crate) mod demangle;
 pub(crate) mod embed;
 pub(crate) mod format_and_diff;
 pub(crate) mod format_workspace;
+pub(crate) mod wasm2c_harness;
 pub(crate) mod write_rsp_file;
 
 use demangle::*;
@@ -28,6 +29,7 @@ use embed::*;
 use format_and_diff::*;
 use format_workspace::*;
 use moonutil::cli::UniversalFlags;
+use wasm2c_harness::*;
 use write_rsp_file::*;
 
 #[derive(Debug, clap::Parser)]
@@ -42,6 +44,9 @@ pub(crate) enum ToolSubcommands {
     FormatWorkspace(FormatWorkspaceSubcommand),
     Embed(Embed),
     WriteTccRspFile(WriteTccRspFile),
+    /// Generate the C host harness for a wasm2c-translated module
+    /// (`wasm2native` unstable feature).
+    WriteWasm2cHarness(WriteWasm2cHarness),
     BuildBinaryDep(build_binary_dep::BuildBinaryDepArgs),
     Demangle(DemangleSubcommand),
 }
@@ -52,6 +57,7 @@ pub(crate) fn run_tool(cli: &UniversalFlags, cmd: ToolSubcommand) -> anyhow::Res
         ToolSubcommands::FormatWorkspace(subcmd) => run_format_workspace(subcmd),
         ToolSubcommands::Embed(subcmd) => run_embed(subcmd),
         ToolSubcommands::WriteTccRspFile(subcmd) => write_tcc_rsp_file(subcmd),
+        ToolSubcommands::WriteWasm2cHarness(subcmd) => write_wasm2c_harness(subcmd),
         ToolSubcommands::BuildBinaryDep(subcmd) => {
             build_binary_dep::run_build_binary_dep(cli, &subcmd)
         }

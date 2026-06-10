@@ -80,7 +80,7 @@ impl<'a> LoweringContext<'a> {
 
     /// Some actions are no-op in n2 build graph. Early bailing.
     fn is_action_noop(&self, action: BuildAction<'_>) -> bool {
-        (!self.opt.target_backend.is_native())
+        (!self.opt.target_backend.is_native() && !self.opt.wasm2native_active())
             && matches!(action, BuildAction::MakeExecutable { .. })
     }
 
@@ -118,6 +118,10 @@ impl<'a> LoweringContext<'a> {
                 target,
                 info: Some(info),
             } => self.lower_make_exe(id, target, info),
+            BuildAction::MakeExecutable { target, info: None } if self.opt.wasm2native_active() => {
+                self.lower_wasm2native_exe(target)
+                    .map_err(LoweringError::Wasm2NativeSetup)?
+            }
             BuildAction::MakeExecutable { info: None, .. } => {
                 panic!("native MakeExecutable actions should have executable info")
             }
